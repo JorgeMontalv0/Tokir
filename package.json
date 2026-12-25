@@ -1,0 +1,70 @@
+{
+  "name": "tokir",
+  "version": "0.0.1",
+  "description": "An ultra-compact, AI-first programming language (.tkr) that transpiles to TypeScript.",
+  "type": "module",
+  "license": "MIT",
+  "keywords": [
+    "language",
+    "transpiler",
+    "compiler",
+    "typescript",
+    "llm",
+    "ai",
+    "tokens"
+  ],
+  "homepage": "https://github.com/JorgeMontalv0/Tokir#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/JorgeMontalv0/Tokir.git"
+  },
+  "bugs": "https://github.com/JorgeMontalv0/Tokir/issues",
+  "bin": {
+    "tokir": "dist/cli.js"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "docs",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "prepare": "node -e \"require('fs').existsSync('.git') && require('child_process').spawnSync('git', ['config', 'core.hooksPath', '.githooks'])\"",
+    "build": "tsup src/index.ts src/cli.ts --format esm --dts --clean",
+    "prepublishOnly": "pnpm test && pnpm build",
+    "dev": "tsx src/cli.ts",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "fuzz": "tsx --no-warnings tests/fuzz.ts",
+    "measure": "tsx tests/measure.ts",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint . --max-warnings 0",
+    "audit:prod": "pnpm audit --prod"
+  },
+  "dependencies": {
+    "js-tiktoken": "^1.0.19"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@types/node": "^22.10.2",
+    "eslint": "^9.39.5",
+    "eslint-plugin-security": "^4.2.1",
+    "eslint-plugin-sonarjs": "^4.2.3",
+    "tsup": "^8.3.5",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "typescript-eslint": "^8.77.0",
+    "vitest": "^2.1.8"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

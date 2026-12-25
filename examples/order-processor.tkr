@@ -1,0 +1,62 @@
+// Realistic AI-first order processing pipeline in Tokir (.tkr)
+
++#OrderItem
+  sku:s
+  qty:n
+  unitPrice:n
+
++#Order
+  id:s
+  customerName:s
+  vip:b
+  items:[OrderItem]
+  coupon:s?
+
++#OrderReceipt
+  orderId:s
+  subtotal:n
+  discount:n
+  total:n
+  tier:s
+
+@calculateSubtotal(items:[OrderItem]):n
+  sum = 0
+  * item : items
+    ? item.qty <= 0 => ^"InvalidQuantity for ${item.sku}"
+    sum += item.qty * item.unitPrice
+  <sum
+
+@resolveTier(subtotal:n vip:b):s
+  ? vip && subtotal >= 200 => <"platinum"
+  ? vip || subtotal >= 100 => <"gold"
+  <"standard"
+
++@processOrder(order:Order):OrderReceipt
+  ? order.items.length == 0 => ^"EmptyOrder"
+  subtotal = calculateSubtotal(order.items)
+  tier = resolveTier(subtotal order.vip)
+
+  discountRate = 0
+  ? tier == "platinum" => discountRate = 0.2
+  :? tier == "gold" => discountRate = 0.1
+
+  ? order.coupon == "TOKIR10" => discountRate += 0.05
+
+  discount = Math.round(subtotal * discountRate * 100) / 100
+  total = Math.round((subtotal - discount) * 100) / 100
+  <{ orderId: order.id subtotal discount total tier }
+
+// Demo execution
+sampleOrder:Order = {
+  id: "ORD-2026-01"
+  customerName: "Ada Lovelace"
+  vip: true
+  coupon: "TOKIR10"
+  items: [
+    { sku: "GPU-H200" qty: 2 unitPrice: 120 }
+    { sku: "NVLINK-CABLE" qty: 1 unitPrice: 40 }
+  ]
+}
+
+r = processOrder(sampleOrder)
+>"Order ${r.orderId} [${r.tier}] -> Subtotal: \$${r.subtotal}, Discount: \$${r.discount}, Total: \$${r.total}"

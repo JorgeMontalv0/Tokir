@@ -1,0 +1,121 @@
+#!/usr/bin/env bash
+#
+# pre-push — que no salga a GitHub ni un secreto, ni una vulnerabilidad sin
+# decidir, ni código que no pasa las comprobaciones.
+#
+# El hook de `Stop` de `.claude/` ya corre las comprobaciones al final de cada
+# turno de Claude Code; lo que se commitea a mano no pasaba por nadie. Este es el
+# mismo control para esa ruta, con la misma línea de `.claude/comprobaciones`.
+#
+# Git no lo usa solo. Lo activa el script `prepare` de package.json en el primer
+# `pnpm install` de cada clon; a mano es
+#
+#     git config core.hooksPath .githooks
+#
+# Para saltarlo en una urgencia existe `git push --no-verify`, que es una decisión
+# consciente y no el camino normal. Comprueba lo que hay en disco, no los commits
+# que se suben: con cambios sin commit puede no ser lo mismo, y por eso avisa.
+#
+# Las listas se expanden como `${lista[@]+"${lista[@]}"}` porque en el bash 3.2 de
+# macOS una lista vacía bajo `set -u` revienta.
+
+set -uo pipefail
+
+raiz=$(git rev-parse --show-toplevel) || exit 0
+comando=$(grep -v '^[[:space:]]*#' "$raiz/.claude/comprobaciones" 2>/dev/null | grep -v '^[[:space:]]*$' | head -n 1)
+
+# --- Que encuentre pnpm también fuera de una terminal ------------------------
+# Un cliente gráfico —GitKraken, el de VS Code— corre los hooks sin leer el perfil
+# de la terminal, que es donde nvm y Homebrew ponen a node y a pnpm en el PATH. Sin
+# esto el push se detiene con «pnpm: command not found», que parece del código.
+if ! command -v pnpm >/dev/null 2>&1; then
+  export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
+  # shellcheck disable=SC1091  # es el de cada máquina, fuera del repositorio
+  [[ -s "$NVM_DIR/nvm.sh" ]] && . "$NVM_DIR/nvm.sh" >/dev/null 2>&1
+fi
+if ! command -v pnpm >/dev/null 2>&1; then
+  for dir in "${PNPM_HOME:-}" /opt/homebrew/bin /usr/local/bin "$HOME/Library/pnpm" "$HOME/.local/share/pnpm" "$HOME/.volta/bin"; do
+    [[ -n $dir && -x $dir/pnpm ]] && PATH="$dir:$PATH" && break
+  done
+fi
+if ! command -v pnpm >/dev/null 2>&1; then
+  echo "pre-push: no encontré pnpm en el PATH de este programa, así que no puedo comprobar nada. No es un problema del código: empuja desde una terminal, o usa git push --no-verify." >&2
+  exit 1
+fi
+
+# --- 1. Que no salga ningún secreto ------------------------------------------
+# Solo los commits que se van a subir: git los da por la entrada estándar, una
+# línea por rama. Va primero porque este repositorio es público: un secreto que
+# llegó a GitHub ya hay que rotarlo, aunque se borre. Pide gitleaks 8.25 o más
+# nuevo; con uno viejo, su error se leería como un hallazgo.
+rangos=()
+while read -r _ref_local sha_local _ref_remota sha_remota; do
+  [[ -z ${sha_local:-} || $sha_local =~ ^0+$ ]] && continue # borrar una rama no sube nada
+  if [[ $sha_remota =~ ^0+$ ]]; then
+    rangos+=("$sha_local --not --remotes") # rama nueva: lo que no está en ningún remoto
+  else
+    rangos+=("$sha_remota..$sha_local")
+  fi
+done
+
+hay_rangos=${rangos[@]+1}
+
+if [[ -n ${hay_rangos:-} ]]; then
+  if command -v gitleaks >/dev/null 2>&1; then
+    for rango in ${rangos[@]+"${rangos[@]}"}; do
+      if ! gitleaks git "$raiz" --config "$raiz/.gitleaks.toml" --no-banner --redact --log-level warn --log-opts="$rango" >&2; then
+        echo >&2
+        echo "El push se detuvo: gitleaks encontró lo que parece un secreto en los commits que se iban a subir. Si es de verdad, sácalo del commit y rótalo; si no lo es, permítelo con su porqué en .gitleaks.toml." >&2
+        exit 1
+      fi
+    done
+  else
+    echo "pre-push: no se buscaron secretos, porque no está gitleaks (brew install gitleaks)." >&2
+  fi
+fi
+
+# --- 2. Que no salga una vulnerabilidad sin decidir ---------------------------
+# Solo lo que instala quien use el paquete: sin las dependencias de desarrollo. Sin
+# red no se detiene nada, porque una consulta que no contestó no dice nada del
+# código; por eso va con `--json`, que distingue las dos cosas. Los reintentos, que
+# sin red tardan más de un minuto, se apagan con la variable y no con la opción
+# `--fetch-retries`: pnpm 12 la rechaza, y la auditoría dejaba de correr en silencio.
+# Por eso el aviso de abajo repite lo que dijo pnpm.
+if [[ -n ${hay_rangos:-} && -n ${SIN_AUDITORIA:-} ]]; then
+  echo "pre-push: SIN_AUDITORIA está puesta, así que no se auditaron las dependencias." >&2
+elif [[ -n ${hay_rangos:-} ]]; then
+  falla=$(mktemp)
+  if ! informe=$(cd "$raiz" && pnpm_config_fetch_retries=0 pnpm run --silent audit:prod --json 2>"$falla"); then
+    # Una línea por aviso si el informe trae vulnerabilidades; sale con 2 si es un error.
+    if avisos=$(printf '%s' "$informe" | node -e '
+      let texto = "";
+      process.stdin.on("data", (d) => (texto += d)).on("end", () => {
+        let informe;
+        try { informe = JSON.parse(texto); } catch { process.exit(2); }
+        if (!informe.metadata || !informe.advisories) process.exit(2);
+        for (const a of Object.values(informe.advisories)) console.log(`  ${a.module_name}, ${a.severity}: ${a.title} (${a.github_advisory_id ?? a.url})`);
+      });
+    '); then
+      echo "pre-push: pnpm audit:prod encontró vulnerabilidades en lo que se publica:" >&2
+      echo "$avisos" >&2
+      echo >&2
+      rm -f "$falla"
+      echo "El push se detuvo. Sube la dependencia, con un override y su porqué en pnpm-workspace.yaml si viene de otra; o acéptala ahí con su porqué. Para empujar igual: SIN_AUDITORIA=1 git push." >&2
+      exit 1
+    fi
+    echo "pre-push: no se auditaron las dependencias y se sigue sin eso. Lo que dijo pnpm: $(grep -m 1 '[^[:space:]]' "$falla")" >&2
+  fi
+  rm -f "$falla"
+fi
+
+# --- 3. Que pase las comprobaciones -------------------------------------------
+[[ -n $comando ]] || exit 0
+if [[ -n $(git -C "$raiz" status --porcelain) ]]; then
+  echo "pre-push: hay cambios sin commit; se comprueba lo que hay en disco, que no es exactamente lo que se sube." >&2
+fi
+echo "pre-push: ${comando}" >&2
+if ! (cd "$raiz" && bash -c "$comando"); then
+  echo >&2
+  echo "El push se detuvo: el código no pasa las comprobaciones. Corrígelo, o usa git push --no-verify si de verdad no puede esperar." >&2
+  exit 1
+fi

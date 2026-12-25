@@ -1,0 +1,19 @@
++@groupByLength(words:[s]):{s:[s]}
+  groups:{s:[s]} = {}
+  * word : words
+    key = String(word.length)
+    ? !groups[key] => groups[key] = []
+    groups[key].push(word)
+  <groups
+
++@binarySearch(values:[n] target:n):n
+  low = 0
+  high = values.length - 1
+  * low <= high
+    mid = Math.floor((low + high) / 2)
+    ? values[mid] == target => <mid
+    ? values[mid] < target
+      low = mid + 1
+    :
+      high = mid - 1
+  < -1

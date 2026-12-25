@@ -1,0 +1,8 @@
+#User
+  id:n
+  name:s
+  email:s?
+
+@getUser(id:n):User
+  u = ~db.find(id) ! ^"NotFound"
+  <u

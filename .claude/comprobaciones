@@ -1,0 +1,7 @@
+# Lo que tiene que pasar este repositorio antes de dar un turno por terminado: lo
+# corren `.claude/hooks/verificar.sh` en el `Stop` y `.githooks/pre-push` antes de
+# cada push, desde la raíz. Una sola línea de shell; las que empiezan con # no cuentan.
+#
+# El lint va sin `--fix`: un hook que reescribe archivos después de que Claude
+# terminó deja cambios que nadie vio. El build no está: las pruebas corren `src/`.
+pnpm typecheck && pnpm lint && pnpm test && bash scripts/comprobar-enlaces.sh

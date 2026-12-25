@@ -1,0 +1,9 @@
+# Configuración de gitleaks, que busca secretos en lo que se empuja
+# (.githooks/pre-push). Se usan todas las reglas de la herramienta.
+#
+# Si un secreto inventado de una prueba detiene un push, se permite aquí con su
+# porqué, y solo con su forma exacta. Una excepción que no se pueda explicar en una
+# línea es un secreto de verdad, y se rota en vez de permitirse.
+
+[extend]
+useDefault = true

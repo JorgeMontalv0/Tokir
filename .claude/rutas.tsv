@@ -1,0 +1,31 @@
+# Tabla de ruteo — tokir
+#
+# Tres columnas separadas por TAB:  patrón  <TAB>  dónde está decidido  <TAB>  qué dice
+#
+# El patrón es un glob de bash contra la ruta relativa a la raíz. Dentro de [[ ]] un
+# `*` también cruza `/`. Casan todas las reglas que apliquen, no solo la primera.
+#
+# AGENTS.md entra solo en cada sesión: la tabla apunta a lo que no se carga y a lo que
+# hay que cambiar en dos sitios a la vez, y lo cita solo cuando una trampa es de ese archivo.
+
+src/lexer.ts	docs/SPEC.md §1 y §6; AGENTS.md, «Trampas»	sangría, strings y escapes: lo que no se reconoce es un error con su arreglo, y stats.ts lee los strings por su cuenta
+tests/fuzz.ts	AGENTS.md, «Cómo trabajar»	su referencia no usa el compilador: si cambia el lenguaje, cambia también el intérprete, y se prueba rompiendo el compilador a propósito
+tests/measure.ts	AGENTS.md, «La medida»	de aquí sale cada cifra que se publica: si cambia lo que mide, cambian las cifras
+tests/samples/*	AGENTS.md, «La medida»	son las muestras de donde salen los ahorros por tipo de código: si cambian, se vuelve a medir, y la versión de by-hand hace lo mismo que la de Tokir
+src/keywords.ts	docs/SPEC.md §1 y §6	qué palabras no pueden ser un nombre, cuáles sí se leen como valor y qué se escribe en su lugar
+src/parser.ts	docs/SPEC.md §3, §5 y §6	una forma que se puede leer de dos maneras se rechaza y dice cómo escribirla; si cambia lo que se acepta, cambian SPEC.md y LLM_RULES.md
+src/analyzer.ts	docs/SPEC.md §1, §3.4, §4 y §5.2	cuándo una variable se declara antes del bloque, cuándo es local y cuándo la guarda necesita un try
+src/codegen.ts	docs/SPEC.md §2, §5 y §6	el TypeScript tiene que pasar tsc estricto y hacer lo mismo: pruébalo ejecutándolo con run, de tests/helpers.ts
+src/ast.ts	AGENTS.md, «Trampas»	un nodo nuevo se recorre a mano en analyzer.ts: dos funciones tienen un default que lo salta sin avisar
+src/errors.ts	docs/SPEC.md §1	TokirError es parte de la API pública y lo que un modelo lee para corregirse
+src/cli.ts	README.md, «CLI Usage»; package.json; AGENTS.md, «Trampas»	los comandos se describen también en HELP_TEXT, y VERSION repite la versión de package.json
+src/index.ts	README.md, «Programmatic API»	lo que se exporta aquí es la API pública del paquete
+src/stats.ts	AGENTS.md, «La medida»	de aquí salen los números que se publican; no cuentes los comentarios ni confundas un // dentro de un string
+docs/SPEC.md	docs/LLM_RULES.md; README.md	dicen lo mismo con distinto detalle: si cambia el lenguaje, cambian los tres
+docs/LLM_RULES.md	docs/SPEC.md; AGENTS.md, «La medida»	viaja en cada petición: cuenta sus tokens antes y después, y que cada ejemplo compile
+README.md	docs/SPEC.md	el TypeScript del ejemplo es la salida real de tokir build: vuelve a generarlo si cambia el generador
+examples/*.tkr	tests/cli.test.ts; AGENTS.md, «La medida»	una prueba compara la salida exacta de order-processor, y de los dos ejemplos sale el ahorro que se publica: si cambian, cambia también su versión de tests/samples/by-hand
+package.json	src/cli.ts; .claude/README.md	la versión se repite en VERSION, y prepare activa el pre-push
+.claude/*	.claude/README.md	qué es cada pieza y cómo se prueba; el repositorio es público
+.githooks/*	.claude/README.md	cómo se prueba que detiene un secreto, una vulnerabilidad y un código que no pasa
+eslint.config.mjs	.claude/README.md	cada regla que se apaga lleva su porqué

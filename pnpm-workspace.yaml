@@ -1,0 +1,7 @@
+allowBuilds:
+  esbuild: true
+
+# pnpm would run `install` before any `pnpm run` when package.json changed since the
+# last install. With this off, the hooks in .claude/ and .githooks/ never touch the
+# registry; run `pnpm install` by hand when dependencies change.
+verifyDepsBeforeRun: false

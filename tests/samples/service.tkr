@@ -1,0 +1,28 @@
+<- { db logger } "./infra"
+
++#Task
+  id:n
+  title:s
+  done:b
+  ownerId:n
+  dueAt:s?
+
++@getTask(id:n):Task
+  task = ~db.tasks.find(id) ! ^"TaskNotFound"
+  <task
+
++@listTasks(ownerId:n onlyOpen:b):[Task]
+  tasks = ~db.tasks.findMany({ ownerId })
+  ? onlyOpen => <tasks.filter((task) => !task.done)
+  <tasks
+
++@createTask(ownerId:n title:s dueAt:s?):Task
+  ? title.trim().length == 0 => ^"EmptyTitle"
+  task = ~db.tasks.insert({ ownerId title dueAt done: false })
+  logger.info("Created task ${task.id}")
+  <task
+
++@completeTask(id:n ownerId:n):Task
+  task = ~getTask(id)
+  ? task.ownerId != ownerId => ^"Forbidden"
+  <~db.tasks.update(id { done: true })
