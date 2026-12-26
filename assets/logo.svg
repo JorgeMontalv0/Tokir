@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="96" height="96" role="img" aria-label="Tokir">
+  <title>Tokir</title>
+  <rect width="512" height="512" rx="64" fill="#0F172A"/>
+  <g transform="translate(62 156)">
+    <!-- t -->
+    <path d="M56 22V146a32 32 0 0 0 32 32H120" fill="none" stroke="#F8FAFC" stroke-width="44"/>
+    <rect y="58" width="120" height="40" fill="#F8FAFC"/>
+    <!-- k -->
+    <path transform="translate(154 0)" d="M0 0H44V106L90 60H150L98.6 111.4L152 200H102L67.4 134.6L44 158V200H0z" fill="#F8FAFC"/>
+    <!-- The cursor of a terminal -->
+    <rect x="328" width="60" height="200" rx="6" fill="#F59E0B"/>
+  </g>
+</svg>

@@ -1,3 +1,5 @@
+![Tokir logo](./assets/logo.svg)
+
 # Tokir (`.tkr`)
 
 > **An ultra-compact, AI-first programming language that transpiles to TypeScript.**
