@@ -17,6 +17,7 @@ Tokir el 25 de diciembre de 2026.
 | [`tests/fuzz.ts`](../tests/fuzz.ts) | Programas al azar contra una referencia aparte. Se corre a mano, con `pnpm fuzz` |
 | [`tests/measure.ts`](../tests/measure.ts) | Repite las cifras de `AGENTS.md`, «La medida». Se corre a mano, con `pnpm measure` |
 | [`tests/samples/`](../tests/samples/) | Las muestras que se miden, y en `by-hand/` lo mismo escrito a mano en TypeScript |
+| [`tests/eval/`](../tests/eval/) | Mide si un modelo escribe bien Tokir. `pnpm eval` enseña lo publicado; `pnpm eval run mine` mide de nuevo y gasta del plan de Claude |
 | [`scripts/comprobar-enlaces.sh`](../scripts/comprobar-enlaces.sh) | Que ningún enlace de la documentación esté roto |
 
 ## Activarlo en un clon nuevo

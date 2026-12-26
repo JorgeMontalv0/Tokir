@@ -1,0 +1,10 @@
++@shippingCost(weight:n country:s isMember:b):n
+  weight <= 0 => ^"InvalidWeight"
+  weight > 20 => ^"TooHeavy"
+  ? weight <= 1 => cost = 5
+  :? weight <= 5 => cost = 9
+  : => cost = 20
+  country != "MX" => cost *= 2
+  !isMember => <cost
+  country == "MX" && weight <= 5 => <0
+  <cost / 2

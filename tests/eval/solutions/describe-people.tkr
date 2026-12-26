@@ -1,0 +1,13 @@
++#Person
+  name:s
+  age:n
+  city:s?
+  balance:n
+
++@describePeople(people:[Person]):s
+  lines:[s] = []
+  * person i : people
+    line = "${i + 1}. ${person.name} (${person.age}) - ${person.city ?? "unknown"}"
+    person.balance > 0 => line += " owes \$${person.balance.toFixed(2)}"
+    lines.push(line)
+  <lines.join("\n")

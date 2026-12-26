@@ -1,0 +1,27 @@
+module Solution
+    intent = "Shipping cost of a package."
+    exposes [shippingCost]
+    effects []
+
+fn shippingCost(weight: Float, country: String, member: Bool) -> Result<Float, String>
+    match weight <= 0.0
+        true -> Result.Err("InvalidWeight")
+        false -> match weight > 20.0
+            true -> Result.Err("TooHeavy")
+            false -> Result.Ok(priced(weight, country == "MX", member))
+
+fn priced(weight: Float, home: Bool, member: Bool) -> Float
+    match (home, member)
+        (true, false) -> base(weight)
+        (true, true) -> match weight <= 5.0
+            true -> 0.0
+            false -> base(weight) / 2.0
+        (false, false) -> base(weight) * 2.0
+        (false, true) -> base(weight)
+
+fn base(weight: Float) -> Float
+    match weight <= 1.0
+        true -> 5.0
+        false -> match weight <= 5.0
+            true -> 9.0
+            false -> 20.0

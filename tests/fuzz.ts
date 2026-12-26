@@ -74,6 +74,7 @@ function randomExpr(depth: number): ExprPair {
     const plain = (code: string) => code.replaceAll('"s"', "b");
     return { tokir: `"<\${${plain(inner.tokir)}}>"`, js: `\`<\${${plain(inner.js)}}>\`` };
   }
+  if (form < 0.36) return randomSpread(inner, randomExpr(depth - 1), randomExpr(depth - 1));
   const operator = pick(OPERATORS);
   const right = randomExpr(depth - 1);
   const isEquality = operator === "==" || operator === "!=";
@@ -82,6 +83,27 @@ function randomExpr(depth: number): ExprPair {
     tokir: `(${inner.tokir}) ${operator} (${right.tokir})`,
     js: `((${inner.js}) ${operator}${strict ? "=" : ""} (${right.js}))`,
   };
+}
+
+/** What follows the three dots is one whole operation, and it can always be copied */
+function randomSpread(a: ExprPair, b: ExprPair, c: ExprPair): ExprPair {
+  const operator = pick(["??", "||"]);
+  const list = {
+    tokir: `...[(${a.tokir})] ${operator} (${b.tokir}) (${c.tokir})`,
+    js: `...([(${a.js})] ${operator} (${b.js})), (${c.js})`,
+  };
+  const wrap = (open: string, close: string): ExprPair => ({
+    tokir: `${open}${list.tokir}${close}`,
+    js: `${open}${list.js}${close}`,
+  });
+  return pick([
+    wrap("[", "]"),
+    wrap("id(", ")"),
+    {
+      tokir: `Object.values({ ...{ p: (${a.tokir}) } ${operator} (${b.tokir}) q: (${c.tokir}) })`,
+      js: `Object.values({ ...({ p: (${a.js}) } ${operator} (${b.js})), q: (${c.js}) })`,
+    },
+  ]);
 }
 
 /** Accepts TypeScript too: code that does not even parse is one more way to be wrong */

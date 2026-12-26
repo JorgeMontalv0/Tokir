@@ -1,0 +1,127 @@
++#Subscription
+  plan:s
+  seats:n
+  yearly:b
+  country:s
+  business:b
+  coupon:s?
+  months:n
+
++#Usage
+  calls:n
+  storage:n
+
++#InvoiceLine
+  label:s
+  amount:n
+
++#Invoice
+  lines:[InvoiceLine]
+  subtotal:n
+  discount:n
+  tax:n
+  total:n
+
++#PlanChange
+  credit:n
+  charge:n
+  due:n
+  balance:n
+
++#Payment
+  day:n
+  amount:n
+
+#Step
+  from:n
+  price:n
+
+#Plan
+  steps:[Step]
+  calls:n
+  storage:n
+
+PLANS:{s:Plan} = {
+  solo: { steps: [{ from: 1 price: 12 }] calls: 1000 storage: 5 }
+  team: { steps: [{ from: 50 price: 15 } { from: 10 price: 18 } { from: 1 price: 20 }] calls: 10000 storage: 50 }
+  business: { steps: [{ from: 100 price: 28 } { from: 25 price: 32 } { from: 1 price: 35 }] calls: 100000 storage: 500 }
+}
+EUROPE:{s:n} = { ES: 0.21 FR: 0.2 DE: 0.19 }
+
+@round(value:n):n => Math.round(value * 100) / 100
+
++@seatPrice(plan:s seats:n):n
+  found = PLANS[plan] ! ^"UnknownPlan: $plan"
+  seats < 1 || !Number.isInteger(seats) => ^"InvalidSeats"
+  plan == "solo" && seats > 1 => ^"TooManySeats"
+  step = found.steps.find((one) => seats >= one.from) ! ^"InvalidSeats"
+  <step.price
+
++@basePrice(subscription:Subscription):n
+  month = seatPrice(subscription.plan subscription.seats) * subscription.seats
+  subscription.yearly => <round(month * 12 * 0.8)
+  <round(month)
+
++@usageLines(plan:s usage:Usage):[InvoiceLine]
+  included = PLANS[plan] ! ^"UnknownPlan: $plan"
+  lines:[InvoiceLine] = []
+  calls = usage.calls - included.calls
+  ? calls > 0
+    first = Math.min(calls 10000) * 0.002
+    next = Math.min(Math.max(calls - 10000 0) 90000) * 0.001
+    rest = Math.max(calls - 100000 0) * 0.0005
+    lines.push({ label: "Extra calls: $calls" amount: round(first + next + rest) })
+  storage = Math.ceil(usage.storage - included.storage)
+  storage > 0 => lines.push({ label: "Extra storage: $storage GB" amount: round(storage * 0.15) })
+  <lines
+
++@discountFor(coupon:s|null|undefined subtotal:n months:n):n
+  coupon == null => <0
+  ? coupon == "WELCOME"
+    months < 3 => <round(subtotal / 2)
+    <0
+  ? coupon == "LOYAL"
+    months >= 36 => <round(subtotal * 0.15)
+    months >= 24 => <round(subtotal * 0.1)
+    months >= 12 => <round(subtotal * 0.05)
+    <0
+  ? coupon == "MINUS30"
+    subtotal >= 100 => <30
+    <0
+  ^"UnknownCoupon: $coupon"
+
++@taxRate(country:s business:b):n
+  country == "MX" => <0.16
+  business => <0
+  <EUROPE[country] ?? 0
+
++@buildInvoice(subscription:Subscription usage:Usage):Invoice
+  plan = subscription.plan
+  seats = subscription.seats
+  amount = basePrice(subscription)
+  label = "${plan.charAt(0).toUpperCase()}${plan.slice(1)}, $seats seat"
+  seats > 1 => label += "s"
+  subscription.yearly => label += ", yearly"
+  lines = [{ label amount } ...usageLines(plan usage)]
+  subtotal = round(lines.reduce((sum line) => sum + line.amount 0))
+  discount = discountFor(subscription.coupon subtotal subscription.months)
+  tax = round((subtotal - discount) * taxRate(subscription.country subscription.business))
+  <{ lines subtotal discount tax total: round(subtotal - discount + tax) }
+
++@changePlan(from:Subscription to:Subscription daysLeft:n days:n):PlanChange
+  from.yearly != to.yearly => ^"DifferentPeriod"
+  daysLeft < 0 || daysLeft > days => ^"InvalidDays"
+  credit = round(basePrice(from) * daysLeft / days)
+  charge = round(basePrice(to) * daysLeft / days)
+  <{ credit charge due: round(Math.max(charge - credit 0)) balance: round(Math.max(credit - charge 0)) }
+
++@accountStatus(total:n payments:[Payment] dueDay:n today:n):s
+  sum = 0
+  * payment : payments
+    payment.day <= today => sum += payment.amount
+  round(sum) >= total => <"paid"
+  late = today - dueDay
+  late <= 0 => <"pending"
+  late <= 15 => <"late"
+  late <= 60 => <"suspended"
+  <"cancelled"

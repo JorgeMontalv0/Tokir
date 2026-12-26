@@ -1,0 +1,7 @@
++@reserveStock(code:s quantity:n):s?
+  available = ~stock.available(code) ! ^"UnknownProduct"
+  ? available < quantity
+    logger.warn("Low stock for $code: $available left")
+    <null
+  id = ~stock.reserve(code quantity) ! <null
+  <id

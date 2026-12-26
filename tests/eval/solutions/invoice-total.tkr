@@ -1,0 +1,22 @@
++#Line
+  description:s
+  quantity:n
+  unitPrice:n
+  discount:n?
+
++#Invoice
+  subtotal:n
+  tax:n
+  total:n
+
+@round(value:n):n => Math.round(value * 100) / 100
+
++@invoiceTotal(lines:[Line] taxRate:n):Invoice
+  lines.length == 0 => ^"EmptyInvoice"
+  sum = 0
+  * line : lines
+    line.quantity < 1 => ^"InvalidQuantity: ${line.description}"
+    sum += line.quantity * line.unitPrice * (1 - (line.discount ?? 0))
+  subtotal = round(sum)
+  tax = round(subtotal * taxRate)
+  <{ subtotal tax total: round(subtotal + tax) }

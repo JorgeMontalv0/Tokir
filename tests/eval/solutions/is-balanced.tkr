@@ -1,0 +1,9 @@
++@isBalanced(text:s):b
+  pairs:{s:s} = { ")": "(" "]": "[" "}": "{" }
+  open:[s] = []
+  * char : text
+    ? "([{".includes(char)
+      open.push(char)
+    :? pairs[char] && open.pop() != pairs[char]
+      <false
+  <open.length == 0

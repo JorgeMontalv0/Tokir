@@ -1,0 +1,30 @@
+module Solution
+    intent = "Sums of sales by region."
+    exposes [Sale, salesByRegion, topRegion]
+    effects []
+
+record Sale
+    region: String
+    amount: Float
+    refunded: Option<Bool>
+
+fn salesByRegion(sales: List<Sale>) -> Map<String, Float>
+    addAll(sales, {})
+
+fn addAll(sales: List<Sale>, totals: Map<String, Float>) -> Map<String, Float>
+    match sales
+        [] -> totals
+        [sale, ..rest] -> match Option.withDefault(sale.refunded, false)
+            true -> addAll(rest, totals)
+            false -> addAll(rest, Map.set(totals, sale.region, Option.withDefault(Map.get(totals, sale.region), 0.0) + sale.amount))
+
+fn topRegion(totals: Map<String, Float>) -> Option<String>
+    best(Map.entries(totals))
+
+fn best(entries: List<Tuple<String, Float>>) -> Option<String>
+    match entries
+        [] -> Option.None
+        [(name, _)] -> Option.Some(name)
+        [(a, x), (b, y), ..rest] -> match y > x
+            true -> best(List.prepend((b, y), rest))
+            false -> best(List.prepend((a, x), rest))

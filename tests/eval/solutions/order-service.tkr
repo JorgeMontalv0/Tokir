@@ -1,0 +1,135 @@
++#Item
+  code:s
+  quantity:n
+
++#OrderLine
+  code:s
+  quantity:n
+  price:n
+  reservationId:s
+
++#Order
+  id:n
+  customerId:n
+  lines:[OrderLine]
+  total:n
+  paymentId:s
+  status:s
+  tracking:s
+
++#Summary
+  name:s
+  count:n
+  spent:n
+  pending:[n]
+  lastStatus:s?
+
++#Notice
+  sent:[n]
+  skipped:[n]
+
+@round(value:n):n => Math.round(value * 100) / 100
+
+@sendMail(to:s subject:s body:s):b
+  sent = ~mailer.send(to subject body).then(() => true).catch(() => false)
+  !sent => logger.warn("Mail not sent: $to")
+  <sent
+
+@release(lines:[OrderLine])
+  * line : lines
+    ~stock.release(line.reservationId).catch(() => logger.warn("Not released: ${line.reservationId}"))
+
++@placeOrder(customerId:n items:[Item] coupon:s?):Order
+  customer = ~customers.find(customerId) ! ^"CustomerNotFound"
+  customer.blocked => ^"CustomerBlocked"
+  items.length == 0 => ^"EmptyOrder"
+  coupon != null && coupon != "TEN" && coupon != "FIVE" => ^"UnknownCoupon"
+
+  lines:[OrderLine] = []
+  * item : items
+    item.quantity < 1 => ^"InvalidQuantity: ${item.code}"
+    product = ~products.find(item.code) ! ^"UnknownProduct: ${item.code}"
+    lines.push({ ...item price: product.price reservationId: "" })
+
+  reserved:[OrderLine] = []
+  * line : lines
+    reservationId = ~stock.reserve(line.code line.quantity).catch(() => null)
+    ? reservationId == null
+      ~release(reserved)
+      ^"OutOfStock: ${line.code}"
+    line.reservationId = reservationId
+    reserved.unshift(line)
+
+  total = lines.reduce((sum line) => sum + line.price * line.quantity 0)
+  coupon == "TEN" => total *= 0.9
+  coupon == "FIVE" => total = Math.max(total - 5 0)
+  total = round(total)
+  paymentId = ~payments.charge(customerId total).catch(() => null)
+  ? paymentId == null
+    ~release(reserved)
+    ^"PaymentFailed"
+
+  order = ~orders.create({ customerId lines total paymentId status: "paid" tracking: "" })
+  ~sendMail(customer.email "Order ${order.id} confirmed" "Total: \$${total.toFixed(2)}")
+  <order
+
++@cancelOrder(orderId:n customerId:n):Order
+  order = ~orders.find(orderId) ! ^"OrderNotFound"
+  order.customerId != customerId => ^"NotAllowed"
+  order.status == "cancelled" => <order
+  order.status != "paid" => ^"TooLate"
+  ~payments.refund(order.paymentId order.total) ! ^"RefundFailed"
+  ~release(order.lines)
+  <~orders.update(orderId { status: "cancelled" })
+
++@shipOrder(orderId:n carrier:s):Order
+  order = ~orders.find(orderId) ! ^"OrderNotFound"
+  order.status != "paid" => ^"CannotShip: ${order.status}"
+  tracking = ~shipping.book(carrier orderId).catch(() => shipping.book("post" orderId)) ! ^"NoCarrier"
+  updated = ~orders.update(orderId { status: "shipped" tracking })
+  customer = ~customers.find(order.customerId) ! <updated
+  ~sendMail(customer.email "Order $orderId shipped" "Track it with $tracking")
+  <updated
+
++@returnItem(orderId:n code:s quantity:n):n
+  order = ~orders.find(orderId) ! ^"OrderNotFound"
+  order.status != "delivered" => ^"NotDelivered"
+  line = order.lines.find((one) => one.code == code) ! ^"NotInOrder: $code"
+  quantity < 1 || quantity > line.quantity => ^"InvalidQuantity: $code"
+  amount = Math.min(round(line.price * quantity) order.total)
+  ~payments.refund(order.paymentId amount) ! ^"RefundFailed"
+  lines:[OrderLine] = []
+  * one : order.lines
+    ? one.code != code => lines.push(one)
+    :? quantity < one.quantity => lines.push({ ...one quantity: one.quantity - quantity })
+  ? lines.length == 0 => status = "returned"
+  : => status = "delivered"
+  ~orders.update(orderId { lines total: round(order.total - amount) status })
+  <amount
+
++@customerSummary(customerId:n):Summary
+  customer = ~customers.find(customerId) ! ^"CustomerNotFound"
+  found = ~orders.byCustomer(customerId) ! ^"OrdersUnavailable"
+  sorted = [...found].sort((a b) => a.id - b.id)
+  spent = 0
+  pending:[n] = []
+  * order : sorted
+    order.status != "cancelled" => spent += order.total
+    order.status == "paid" => pending.push(order.id)
+  <{ name: customer.name count: sorted.length spent: round(spent) pending lastStatus: sorted.at(-1)?.status ?? null }
+
+@notify(orderId:n body:s):b
+  order = ~orders.find(orderId) ! <false
+  order.status != "shipped" => <false
+  customer = ~customers.find(order.customerId) ! <false
+  <~sendMail(customer.email "Order $orderId is late" body)
+
++@notifyDelay(orderIds:[n] days:n):Notice
+  days < 1 => ^"InvalidDays"
+  body = "It will arrive in $days days"
+  days == 1 => body = "It will arrive in 1 day"
+  notice:Notice = { sent: [] skipped: [] }
+  * id : orderIds
+    ? ~notify(id body) => notice.sent.push(id)
+    : => notice.skipped.push(id)
+  <notice

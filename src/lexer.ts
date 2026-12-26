@@ -26,6 +26,7 @@ export type TokenType =
   | "COLON" // :
   | "DOT" // .
   | "DOT_DOT" // ..
+  | "ELLIPSIS" // ...
   | "COMMA" // ,
   | "ARROW" // =>
   | "LEFT_ARROW" // <-
@@ -436,6 +437,13 @@ export function tokenize(source: string, options: TokenizeOptions = {}): Token[]
       advance();
       advance();
       push("BANG_EQ", "!==", startLoc);
+      continue;
+    }
+    if (three === "...") {
+      advance();
+      advance();
+      advance();
+      push("ELLIPSIS", "...", startLoc);
       continue;
     }
 

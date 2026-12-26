@@ -1,0 +1,218 @@
++#Token
+  kind:s
+  text:s
+
+#Reader
+  tokens:[Token]
+  at:n
+  values:{s:n|s}
+  error:s
+
+#Place
+  column:n
+  row:n
+
+#Work
+  sheet:{s:s}
+  values:{s:n|s}
+  pending:[s]
+
+CELL = new RegExp("^([A-Z]+)([1-9][0-9]*)$")
+NUMBER = new RegExp("^-?[0-9]+([.][0-9]+)?$")
+TOKEN = "([0-9]+(?:[.][0-9]+)?)|([A-Z]+[1-9][0-9]*)|([A-Z]+(?![0-9]))|([-+*/(),:<>])|([^ ])"
+KINDS = ["number" "cell" "name" "symbol"]
+LISTS = ["SUM" "MIN" "MAX" "COUNT"]
+
++@columnName(index:n):s
+  name = ""
+  left = index
+  * left > 0
+    name = String.fromCharCode(65 + (left - 1) % 26) + name
+    left = Math.floor((left - 1) / 26)
+  <name
+
++@columnIndex(name:s):n
+  index = 0
+  * i : 0..name.length
+    index = index * 26 + name.charCodeAt(i) - 64
+  <index
+
+@position(cell:s):Place
+  match = CELL.exec(cell) ! ^"InvalidCell: $cell"
+  <{ column: columnIndex(match[1]) row: Number(match[2]) }
+
++@expandRange(from:s to:s):[s]
+  a = position(from)
+  b = position(to)
+  cells:[s] = []
+  * row : Math.min(a.row b.row)..Math.max(a.row b.row) + 1
+    * column : Math.min(a.column b.column)..Math.max(a.column b.column) + 1
+      cells.push("${columnName(column)}$row")
+  <cells
+
+// The first error is kept in the reader: a caught error cannot be read, and `calculate` needs it
+@read(formula:s values:{s:n|s}):Reader
+  r:Reader = { tokens: [] at: 0 values error: "" }
+  * match : formula.matchAll(new RegExp(TOKEN "g"))
+    kind = KINDS.find((_ i) => match[i + 1] != null)
+    ? kind == null
+      fail(r "UnexpectedCharacter: ${match[0]}")
+      break
+    r.tokens.push({ kind text: match[0] })
+  <r
+
+@fail(r:Reader message:s):n
+  r.error == "" => r.error = message
+  <0
+
++@tokenize(formula:s):[Token]
+  r = read(formula {})
+  r.error != "" => ^new Error(r.error)
+  <r.tokens
+
++@references(formula:s):[s] => cellsOf(tokenize(formula))
+
+@cellsOf(tokens:[Token]):[s]
+  cells:[s] = []
+  * token i : tokens
+    token.kind != "cell" => continue
+    ? isRange(tokens i) => cells.push(...expandRange(token.text tokens[i + 2].text))
+    : => cells.push(token.text)
+  <[...new Set(cells)]
+
+@isRange(tokens:[Token] at:n):b
+  <tokens[at]?.kind == "cell" && tokens[at + 1]?.text == ":" && tokens[at + 2]?.kind == "cell"
+
+@nextIs(r:Reader text:s):b
+  r.tokens[r.at]?.text != text => <false
+  r.at += 1
+  <true
+
+@need(r:Reader text:s)
+  !nextIs(r text) => fail(r "InvalidFormula")
+
+@comparison(r:Reader):n
+  left = sum(r)
+  * true
+    ? nextIs(r "<") => left = Number(left < sum(r))
+    :? nextIs(r ">") => left = Number(left > sum(r))
+    : => <left
+
+@sum(r:Reader):n
+  left = product(r)
+  * true
+    ? nextIs(r "+") => left += product(r)
+    :? nextIs(r "-") => left -= product(r)
+    : => <left
+
+@product(r:Reader):n
+  left = unary(r)
+  * true
+    ? nextIs(r "*") => left *= unary(r)
+    :? nextIs(r "/")
+      right = unary(r)
+      ? right == 0 => left = fail(r "DivisionByZero")
+      : => left /= right
+    : => <left
+
+@unary(r:Reader):n
+  nextIs(r "-") => <-unary(r)
+  <primary(r)
+
+@primary(r:Reader):n
+  ? nextIs(r "(")
+    inner = comparison(r)
+    need(r ")")
+    <inner
+  token = r.tokens[r.at] ! <fail(r "InvalidFormula")
+  r.at += 1
+  token.kind == "number" => <Number(token.text)
+  ? token.kind == "cell"
+    value = r.values[token.text] ?? 0
+    typeof(value) == "string" => <fail(r "NotANumber: ${token.text}")
+    <Number(value)
+  token.kind != "name" => <fail(r "InvalidFormula")
+  need(r "(")
+  <callFunction(r token.text)
+
+@callFunction(r:Reader name:s):n
+  isList = LISTS.includes(name)
+  !isList && name != "IF" && name != "ROUND" => <fail(r "UnknownFunction: $name")
+  args:[n] = []
+  more = true
+  * more
+    ? isList && isRange(r.tokens r.at)
+      * cell : expandRange(r.tokens[r.at].text r.tokens[r.at + 2].text)
+        value = r.values[cell]
+        typeof(value) == "number" => args.push(value)
+      r.at += 3
+    :
+      args.push(comparison(r))
+    more = nextIs(r ",")
+  need(r ")")
+  ? isList
+    name == "COUNT" => <args.length
+    args.length == 0 => <0
+    name == "MIN" => <Math.min(...args)
+    name == "MAX" => <Math.max(...args)
+    <args.reduce((total one) => total + one 0)
+  ? name == "ROUND"
+    args.length != 2 => <fail(r "InvalidFormula")
+    power = Math.pow(10 args[1])
+    <Math.round(args[0] * power) / power
+  args.length != 3 => <fail(r "InvalidFormula")
+  args[0] != 0 => <args[1]
+  <args[2]
+
+@run(r:Reader):n
+  result = comparison(r)
+  r.at < r.tokens.length => fail(r "InvalidFormula")
+  <result
+
++@evaluate(formula:s values:{s:n|s}):n
+  r = read(formula values)
+  result = run(r)
+  r.error != "" => ^new Error(r.error)
+  <result
+
+@formulaValue(work:Work formula:s):n|s
+  r = read(formula work.values)
+  r.error != "" => <"#${r.error}"
+  * cell : cellsOf(r.tokens)
+    work.sheet[cell] == null => continue
+    value = cellValue(work cell)
+    typeof(value) == "string" && value.startsWith("#") => <value
+  result = run(r)
+  r.error != "" => <"#${r.error}"
+  <result
+
+@cellValue(work:Work cell:s):n|s
+  known = work.values[cell]
+  known != null => <known
+  work.pending.includes(cell) => <"#Cycle"
+  work.pending.push(cell)
+  text = work.sheet[cell]
+  value:n|s = text
+  NUMBER.test(text) => value = Number(text)
+  text.startsWith("=") => value = formulaValue(work text.slice(1))
+  work.values[cell] = value
+  <value
+
++@calculate(sheet:{s:s}):{s:n|s}
+  work:Work = { sheet values: {} pending: [] }
+  * cell : Object.keys(sheet) => cellValue(work cell)
+  <work.values
+
++@toTable(values:{s:n|s}):s
+  places = Object.keys(values).map((cell) => position(cell))
+  width = Math.max(0 ...places.map((one) => one.column))
+  height = Math.max(0 ...places.map((one) => one.row))
+  lines:[s] = []
+  * row : 1..height + 1
+    texts:[s] = []
+    * column : 1..width + 1
+      value = values["${columnName(column)}$row"] ?? ""
+      ? typeof(value) == "number" && !Number.isInteger(value) => texts.push(value.toFixed(2))
+      : => texts.push(String(value))
+    lines.push(texts.join("|"))
+  <lines.join("\n")

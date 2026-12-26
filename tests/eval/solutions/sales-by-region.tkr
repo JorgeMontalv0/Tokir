@@ -1,0 +1,17 @@
++#Sale
+  region:s
+  amount:n
+  refunded:b?
+
++@salesByRegion(sales:[Sale]):{s:n}
+  totals:{s:n} = {}
+  * sale : sales
+    sale.refunded => continue
+    totals[sale.region] = (totals[sale.region] ?? 0) + sale.amount
+  <totals
+
++@topRegion(totals:{s:n}):s?
+  top:s? = null
+  * region : Object.keys(totals).sort()
+    ? top == null || totals[region] > totals[top] => top = region
+  <top

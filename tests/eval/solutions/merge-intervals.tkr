@@ -1,0 +1,14 @@
++#Interval
+  start:n
+  end:n
+
++@mergeIntervals(intervals:[Interval]):[Interval]
+  merged:[Interval] = []
+  sorted = intervals.slice().sort((a b) => a.start - b.start)
+  * item : sorted
+    last = merged[merged.length - 1]
+    ? last && item.start <= last.end
+      last.end = Math.max(last.end item.end)
+    :
+      merged.push({ start: item.start end: item.end })
+  <merged

@@ -1,7 +1,8 @@
 import fs from "node:fs";
 import { describe, expect, it } from "vitest";
 import { computeStats, TokirError, transpile } from "../src/index.js";
-import { run, typeErrors } from "./helpers.js";
+import { run } from "./helpers.js";
+import { typeErrors } from "./typecheck.js";
 
 /** Logs printed by a program, after checking that its TypeScript is valid. */
 const output = async (tokir: string) => (await run(tokir)).logs;
@@ -124,6 +125,129 @@ describe("expressions keep their meaning", () => {
   it("does not mark a parameter optional when a required one follows", async () => {
     expect(await output(`@f(a:s? b:n):n => b\n>f(null 2)\n`)).toEqual([2]);
     expect(transpile(`@f(a:s b:n?)\n  >a\n`)).toContain("f(a: string, b?: number | null)");
+  });
+});
+
+describe("spread (...)", () => {
+  const SUM = "@sum(a:n b:n c:n):n => a * 100 + b * 10 + c\n";
+
+  it("copies a list among other items, with or without commas", async () => {
+    expect(await output("a = [1 2]\nb = [5]\n>[...a 3 ...b]\n>[0, ...a, -1, ...b]\n>[...a]\n")).toEqual([
+      [1, 2, 3, 5],
+      [0, 1, 2, -1, 5],
+      [1, 2],
+    ]);
+  });
+
+  it("makes a new list, so that the original does not change", async () => {
+    expect(await output("a = [3 1 2]\n>[...a].sort((x:n y:n) => x - y)\n>a\n")).toEqual([[1, 2, 3], [3, 1, 2]]);
+  });
+
+  it("copies an object, and what comes later wins", async () => {
+    expect(
+      await output(`#Item
+  id:n
+  name:s
+item:Item = { id: 1 name: "a" }
+name = "b"
+>{ ...item name }
+>{ ...item id: 2 }
+>{ extra: true ...item }
+>{ ...item, ...{ id: 3 } }
+`),
+    ).toEqual([
+      { id: 1, name: "b" },
+      { id: 2, name: "a" },
+      { extra: true, id: 1, name: "a" },
+      { id: 3, name: "a" },
+    ]);
+  });
+
+  it("passes a list as arguments", async () => {
+    expect(await output("a = [4 9 2]\n>Math.max(...a)\n>Math.max(1 ...a 12)\n>new Set([...a ...a]).size\n")).toEqual([9, 12, 3]);
+  });
+
+  it("covers the whole expression after it, as in JavaScript", async () => {
+    expect(
+      await output(`@f(a:[n]? o:{s:n}?):a => { list: [...a ?? [7] 8] all: { ...o ?? {} z: 1 } }
+>f(null null)
+>f([1] { y: 2 })
+`),
+    ).toEqual([
+      { list: [7, 8], all: { z: 1 } },
+      { list: [1, 8], all: { y: 2, z: 1 } },
+    ]);
+    expect(transpile("b = [...a ?? [] 1]")).toBe("const b = [...(a ?? []), 1];\n");
+  });
+
+  it("separates from what is next to it the way any item does", async () => {
+    expect(await output("a = [[1] [2]]\n>[...a [3]]\n>[...a[1] 3]\n")).toEqual([[[1], [2], [3]], [2, 3]]);
+    expectError("a = [1]\nb = [...a -1]\n", /ambiguous/);
+    expectError("a = 3\nb = [1...a]\n", /Put a space before/);
+    expectError("a = [1]\nb = [...a...a]\n", /Put a space before/);
+    expectError("a = { x: 1 }\nb = { y: 2...a }\n", /Put a space before/);
+  });
+
+  it("can span several lines", async () => {
+    expect(await output("a = [1]\nb = [\n  ...a\n  2\n]\nc = {\n  ...{ x: 1 }\n  y: 2\n}\n>b\n>c\n")).toEqual([[1, 2], { x: 1, y: 2 }]);
+  });
+
+  it("makes the function async when what it copies is awaited", async () => {
+    const { exports } = await run(`@load():[n]
+  ~Promise.resolve()
+  <[1 2]
+
++@list():[n] => [...~load() 3]
++@object():a => { ...{ first: ~load() } }
++@call():n => Math.max(...~load())
+`);
+    expect(await exports["list"]()).toEqual([1, 2, 3]);
+    expect(await exports["object"]()).toEqual({ first: [1, 2] });
+    expect(await exports["call"]()).toBe(2);
+  });
+
+  it("checks the variables inside, and the ones an arrow function reads", async () => {
+    expectError("@f(on:b):[n]\n  ? on => a = [1]\n  <[...a 2]\n", /may not have a value/);
+    expectError("@f(on:b):a\n  ? on => a = { x: 1 }\n  <{ ...a }\n", /may not have a value/);
+    expect(await output("@f():[n]\n  a = [1]\n  a = [...a 2]\n  add = (b:[n]) => [...a ...b]\n  <add([3])\n>f()\n")).toEqual([[1, 2, 3]]);
+  });
+
+  it("runs a guard when what it copies fails", async () => {
+    expect(await output(`@f(a:a):[n]
+  copy = [...a] ! <[0]
+  <copy
+>f([1])
+>f(null)
+`)).toEqual([[1], [0]]);
+  });
+
+  it("is not read as type arguments", async () => {
+    expect(
+      await output(`${SUM}@f(a:n b:n c:n d:n):a => [...[a < b, c > (d)] a < b, c > (d)]
+xs = [2 3]
+>f(1 2 3 4)
+>sum(1 ...xs)
+`.replace("sum(1 ...xs)", "Math.max(1 ...xs)")),
+    ).toEqual([[true, false, true, false], 3]);
+  });
+
+  it("works inside a string and in the condition of a block", async () => {
+    expect(await output('a = [1 2]\n>"${[...a 3].length}!"\n? [...a].length == 2 => >"two"\n')).toEqual(["3!", "two"]);
+  });
+
+  it("is an error where it means nothing", () => {
+    expectError("a = ...b\n", /'\.\.\.' goes only inside a list, an object, or a call/);
+    expectError("a = (...b)\n", /goes only inside/);
+    expectError("a = [1 + ...b]\n", /goes only inside/);
+    expectError("a = { x: ...b }\n", /goes only inside/);
+    expectError("a = b[...c]\n", /goes only inside/);
+    expectError("@f(...a:[n]):n => a.length\n", /a function takes a list, as in/);
+    expectError("f = (...a) => a\n", /a function takes a list, as in/);
+    expectError("a = typeof(...b)\n", /'typeof' takes one value/);
+    expectError("a = ~import(...b)\n", /'import' takes one value/);
+    expectError("* i : 0...3 => >i\n", /range has two dots/);
+    expectError("a = [...]\n", /Unexpected token RBRACKET/);
+    expectError("a = { x: 1 ...b x: 2 }\n", /x/);
   });
 });
 

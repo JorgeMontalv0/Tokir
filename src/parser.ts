@@ -8,12 +8,13 @@ import type {
   GuardActionNode,
   IfStmtNode,
   ImportDeclNode,
+  ListItemNode,
   ObjectLiteralNode,
-  ObjectPropertyNode,
   OutputStmtNode,
   ParamNode,
   ProgramNode,
   ReturnStmtNode,
+  SpreadNode,
   StatementNode,
   StructDeclNode,
   StructFieldNode,
@@ -31,6 +32,11 @@ const ASSIGN_OPS: ReadonlySet<TokenType> = new Set(["EQ", "PLUS_EQ", "MINUS_EQ",
 export interface ParseOptions {
   filePath?: string;
 }
+
+const SPREAD_USE =
+  "'...' goes only inside a list, an object, or a call, as in '[...items 1]'; a function takes a list, as in '(items:[n])'";
+
+const OPENS_ITEM: ReadonlySet<TokenType> = new Set(["LBRACKET", "LPAREN", "LBRACE", "COMMA"]);
 
 const PRIMITIVE_TYPES = new Set(["s", "n", "b", "v", "a"]);
 
@@ -350,6 +356,7 @@ class Parser {
 
     const params: ParamNode[] = [];
     while (!this.check("RPAREN") && !this.check("EOF")) {
+      if (this.check("ELLIPSIS")) this.err(SPREAD_USE, this.peek().loc);
       const pName = this.expect("IDENT", "Expected parameter name");
       let explicitQuestion = false;
       if (this.match("QUESTION")) {
@@ -682,6 +689,9 @@ class Parser {
       const varTok = this.expect("IDENT");
       this.expect("COLON");
       const firstExpr = this.parseHeaderExpr();
+      if (this.check("ELLIPSIS")) {
+        this.err("A range has two dots, as in '0..10', and does not include the end", this.peek().loc);
+      }
 
       if (this.match("DOT_DOT")) {
         const endExpr = this.parseHeaderExpr();
@@ -997,13 +1007,25 @@ class Parser {
     return expr;
   }
 
-  private parseArgList(closingType: TokenType): ExprNode[] {
-    const args: ExprNode[] = [];
+  private parseArgList(closingType: TokenType): ListItemNode[] {
+    const args: ListItemNode[] = [];
+    const parseItem = () => this.withContext(true, true, () => this.parseExpression());
     while (!this.check(closingType) && !this.check("EOF")) {
-      args.push(this.withContext(true, true, () => this.parseExpression()));
+      args.push(this.parseSpread(parseItem) ?? parseItem());
       this.match("COMMA");
     }
     return args;
+  }
+
+  /** `...value`, or undefined if there are no three dots here */
+  private parseSpread(parseValue: () => ExprNode): SpreadNode | undefined {
+    const before = this.prev();
+    const dots = this.match("ELLIPSIS");
+    // `[1...n]` is a range in other languages
+    if (dots && this.isAdjacent(before, dots) && !OPENS_ITEM.has(before.type)) {
+      this.err("Put a space before '...' to separate it from the item before it", dots.loc);
+    }
+    return dots && { kind: "Spread", argument: parseValue(), loc: dots.loc };
   }
 
   private parsePrimary(): ExprNode {
@@ -1082,7 +1104,7 @@ class Parser {
             loc: callee.loc,
           };
         }
-        let args: ExprNode[] = [];
+        let args: ListItemNode[] = [];
         if (this.match("LPAREN")) {
           args = this.parseArgList("RPAREN");
           this.expect("RPAREN", "Expected ')' after constructor arguments");
@@ -1130,9 +1152,14 @@ class Parser {
       return this.parseObjectLiteral();
     }
 
+    this.failUnexpected(cur);
+  }
+
+  private failUnexpected(token: Token): never {
+    if (token.type === "ELLIPSIS") this.err(SPREAD_USE, token.loc);
     this.err(
-      `Unexpected token ${cur.type}${cur.value ? ` ('${cur.value}')` : ""} in expression`,
-      cur.loc,
+      `Unexpected token ${token.type}${token.value ? ` ('${token.value}')` : ""} in expression`,
+      token.loc,
     );
   }
 
@@ -1188,9 +1215,16 @@ class Parser {
 
   private parseObjectLiteral(): ObjectLiteralNode {
     const startTok = this.expect("LBRACE");
-    const properties: ObjectPropertyNode[] = [];
+    const properties: ObjectLiteralNode["properties"] = [];
 
     while (!this.check("RBRACE") && !this.check("EOF")) {
+      const spread = this.parseSpread(() => this.parseEnclosedExpr());
+      if (spread) {
+        properties.push(spread);
+        this.match("COMMA");
+        continue;
+      }
+
       const keyTok = this.peek();
       if (keyTok.type !== "IDENT" && keyTok.type !== "STRING") {
         this.err("Expected property name in object literal", keyTok.loc);
@@ -1200,6 +1234,7 @@ class Parser {
       if (this.match("COLON")) {
         const value = this.parseEnclosedExpr();
         properties.push({
+          kind: "ObjectProperty",
           key: keyTok.value,
           value,
           shorthand: false,
@@ -1211,6 +1246,7 @@ class Parser {
         }
         this.rejectKeyword(keyTok);
         properties.push({
+          kind: "ObjectProperty",
           key: keyTok.value,
           value: { kind: "Identifier", name: keyTok.value, loc: keyTok.loc },
           shorthand: true,

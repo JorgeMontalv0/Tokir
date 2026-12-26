@@ -1,0 +1,30 @@
+module Solution
+    intent = "Joins the intervals that overlap."
+    exposes [Interval, mergeIntervals]
+    effects []
+
+record Interval
+    start: Int
+    end: Int
+
+fn mergeIntervals(intervals: List<Interval>) -> List<Interval>
+    join(sort(intervals))
+
+fn sort(intervals: List<Interval>) -> List<Interval>
+    match intervals
+        [] -> []
+        [first, ..rest] -> insert(first, sort(rest))
+
+fn insert(one: Interval, sorted: List<Interval>) -> List<Interval>
+    match sorted
+        [] -> [one]
+        [first, ..rest] -> match one.start <= first.start
+            true -> List.prepend(one, sorted)
+            false -> List.prepend(first, insert(one, rest))
+
+fn join(sorted: List<Interval>) -> List<Interval>
+    match sorted
+        [a, b, ..rest] -> match b.start <= a.end
+            true -> join(List.prepend(Interval.update(a, end = Int.max(a.end, b.end)), rest))
+            false -> List.prepend(a, join(List.prepend(b, rest)))
+        [..all] -> all

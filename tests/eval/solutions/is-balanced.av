@@ -1,0 +1,25 @@
+module Solution
+    intent = "Checks that brackets are balanced."
+    exposes [isBalanced]
+    effects []
+
+fn isBalanced(text: String) -> Bool
+    walk(String.chars(text), [])
+
+fn walk(chars: List<String>, open: List<String>) -> Bool
+    match chars
+        [] -> open == []
+        [c, ..rest] -> match c
+            "(" -> walk(rest, List.prepend(")", open))
+            "[" -> walk(rest, List.prepend("]", open))
+            "{{" -> walk(rest, List.prepend("}}", open))
+            _ -> match String.contains(")]}}", c)
+                false -> walk(rest, open)
+                true -> close(c, rest, open)
+
+fn close(c: String, rest: List<String>, open: List<String>) -> Bool
+    match open
+        [] -> false
+        [expected, ..others] -> match c == expected
+            true -> walk(rest, others)
+            false -> false

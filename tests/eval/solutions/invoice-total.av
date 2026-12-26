@@ -1,0 +1,37 @@
+module Solution
+    intent = "Totals of an invoice."
+    exposes [Line, Invoice, invoiceTotal]
+    effects []
+
+record Line
+    description: String
+    quantity: Int
+    unitPrice: Float
+    discount: Option<Float>
+
+record Invoice
+    subtotal: Float
+    tax: Float
+    total: Float
+
+fn invoiceTotal(lines: List<Line>, taxRate: Float) -> Result<Invoice, String>
+    match lines
+        [] -> Result.Err("EmptyInvoice")
+        _ -> Result.Ok(invoice(round2(sum(lines, 0.0)?), taxRate))
+
+fn sum(lines: List<Line>, total: Float) -> Result<Float, String>
+    match lines
+        [] -> Result.Ok(total)
+        [line, ..rest] -> match line.quantity < 1
+            true -> Result.Err("InvalidQuantity: {line.description}")
+            false -> sum(rest, total + amount(line))
+
+fn amount(line: Line) -> Float
+    Float.fromInt(line.quantity) * line.unitPrice * (1.0 - Option.withDefault(line.discount, 0.0))
+
+fn invoice(subtotal: Float, taxRate: Float) -> Invoice
+    tax = round2(subtotal * taxRate)
+    Invoice(subtotal = subtotal, tax = tax, total = round2(subtotal + tax))
+
+fn round2(x: Float) -> Float
+    Float.fromInt(Float.round(x * 100.0)) / 100.0

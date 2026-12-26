@@ -290,13 +290,24 @@ export interface TemplateStringNode {
   loc: SourceLocation;
 }
 
+/** `...value`: the items of a list, or the fields of an object, copied into another one */
+export interface SpreadNode {
+  kind: "Spread";
+  argument: ExprNode;
+  loc: SourceLocation;
+}
+
+/** What goes between the brackets of a list or the parentheses of a call */
+export type ListItemNode = ExprNode | SpreadNode;
+
 export interface ArrayLiteralNode {
   kind: "ArrayLiteral";
-  elements: ExprNode[];
+  elements: ListItemNode[];
   loc: SourceLocation;
 }
 
 export interface ObjectPropertyNode {
+  kind: "ObjectProperty";
   key: string;
   value: ExprNode;
   shorthand: boolean;
@@ -305,7 +316,7 @@ export interface ObjectPropertyNode {
 
 export interface ObjectLiteralNode {
   kind: "ObjectLiteral";
-  properties: ObjectPropertyNode[];
+  properties: (ObjectPropertyNode | SpreadNode)[];
   loc: SourceLocation;
 }
 
@@ -347,7 +358,7 @@ export interface BinaryExprNode {
 export interface CallExprNode {
   kind: "CallExpr";
   callee: ExprNode;
-  args: ExprNode[];
+  args: ListItemNode[];
   loc: SourceLocation;
 }
 
@@ -378,6 +389,6 @@ export interface ArrowFnExprNode {
 export interface NewExprNode {
   kind: "NewExpr";
   callee: ExprNode;
-  args: ExprNode[];
+  args: ListItemNode[];
   loc: SourceLocation;
 }

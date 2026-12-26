@@ -1,40 +1,6 @@
-import ts from "typescript";
 import { vi } from "vitest";
 import { transpile } from "../src/index.js";
-
-const CONSOLE_DTS =
-  "declare const console: { log(...args: unknown[]): void; error(...args: unknown[]): void };\n";
-
-const libCache = new Map<string, ts.SourceFile | undefined>();
-
-/** Strict `tsc` diagnostics for generated TypeScript. `ambient` declares names the snippet expects. */
-export function typeErrors(code: string, ambient = ""): string[] {
-  const files = new Map([
-    ["/main.ts", code],
-    ["/ambient.d.ts", CONSOLE_DTS + ambient],
-  ]);
-  const options: ts.CompilerOptions = {
-    strict: true,
-    noEmit: true,
-    target: ts.ScriptTarget.ES2022,
-    module: ts.ModuleKind.ESNext,
-    moduleDetection: ts.ModuleDetectionKind.Force,
-    lib: ["lib.es2022.d.ts"],
-    types: [],
-  };
-  const host = ts.createCompilerHost(options);
-  const readFromDisk = host.getSourceFile.bind(host);
-  host.getSourceFile = (name, target) => {
-    const text = files.get(name);
-    if (text !== undefined) return ts.createSourceFile(name, text, target);
-    if (!libCache.has(name)) libCache.set(name, readFromDisk(name, target));
-    return libCache.get(name);
-  };
-  const program = ts.createProgram([...files.keys()], options, host);
-  return ts
-    .getPreEmitDiagnostics(program)
-    .map((d) => `TS${d.code}: ${ts.flattenDiagnosticMessageText(d.messageText, " ")}`);
-}
+import { toJavaScript, typeErrors } from "./typecheck.js";
 
 interface Result {
   exports: Record<string, any>;
@@ -56,10 +22,7 @@ export async function runTypeScript(code: string, ambient = ""): Promise<Result>
     throw new Error(`The TypeScript is invalid:\n${errors.join("\n")}\n\n${code}`);
   }
 
-  const js = ts.transpileModule(code, {
-    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
-  }).outputText;
-  const url = `data:text/javascript,${encodeURIComponent(`${js}\n// module ${moduleCount++}`)}`;
+  const url = `data:text/javascript,${encodeURIComponent(`${toJavaScript(code)}\n// module ${moduleCount++}`)}`;
 
   const logs: unknown[] = [];
   const spy = vi.spyOn(console, "log").mockImplementation((value) => void logs.push(value));

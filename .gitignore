@@ -159,3 +159,12 @@ vite.config.ts.timestamp-*
 # Claude Code: personal settings and worktrees
 .claude/settings.local.json
 .claude/worktrees/
+
+# What `pnpm eval run mine` saves; the published results are in tests/eval/results
+tests/eval/my-results/
+
+# The compiler and the rules of another language, to measure it with `pnpm eval aver`
+tests/eval/downloads/
+
+# Texts that are not published yet
+drafts/

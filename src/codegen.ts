@@ -5,7 +5,9 @@ import type {
   GuardActionNode,
   GuardTemps,
   ImportDeclNode,
+  ListItemNode,
   ProgramNode,
+  SpreadNode,
   StatementNode,
   StructDeclNode,
   TopLevelNode,
@@ -427,8 +429,13 @@ function operandNeedsParens(
   return side === "right" && !isLogical(parentOp) && parentOp !== "??";
 }
 
-function emitList(items: ExprNode[]): string {
-  const parts = items.map(emitExpr);
+/** An operation goes in parentheses, so that where it ends is as clear as in Tokir */
+function emitSpread({ argument }: SpreadNode): string {
+  return argument.kind === "BinaryExpr" ? `...(${emitExpr(argument)})` : `...${emitExpr(argument)}`;
+}
+
+function emitList(items: ListItemNode[]): string {
+  const parts = items.map((item) => (item.kind === "Spread" ? emitSpread(item) : emitExpr(item)));
   // TypeScript reads `a < b, c > (d)` as a call with type arguments
   const opensAt = parts.findIndex((p) => p.includes(" < "));
   const looksGeneric =
@@ -492,6 +499,7 @@ export function emitExpr(expr: ExprNode): string {
     case "ObjectLiteral": {
       if (expr.properties.length === 0) return "{}";
       const props = expr.properties.map((p) => {
+        if (p.kind === "Spread") return emitSpread(p);
         const safeKey = /^[a-zA-Z_$][a-zA-Z0-9_$]*$/.test(p.key)
           ? p.key
           : JSON.stringify(p.key);

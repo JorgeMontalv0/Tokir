@@ -1,0 +1,12 @@
++#Booking
+  id:n
+  userId:n
+  paymentId:s
+  status:s
+
++@cancelBooking(bookingId:n userId:n):Booking
+  booking = ~bookings.find(bookingId) ! ^"BookingNotFound"
+  booking.userId != userId => ^"NotAllowed"
+  booking.status == "cancelled" => ^"AlreadyCancelled"
+  ~payments.refund(booking.paymentId) ! ^"RefundFailed"
+  <~bookings.update(bookingId { status: "cancelled" })

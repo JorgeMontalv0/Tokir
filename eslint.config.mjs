@@ -15,8 +15,10 @@ const securityAsError = Object.fromEntries(
 
 export default tseslint.config(
   { ignores: ["dist/**", "node_modules/**", "coverage/**", ".claude/**", "eslint.config.mjs"] },
-  // Text to measure, not code of the project: tests/samples.test.ts checks it and runs it.
-  { ignores: ["tests/samples/**"] },
+  // Text to measure, not code of the project: samples.test.ts and eval.test.ts check it and run it.
+  { ignores: ["tests/samples/**", "tests/eval/solutions/**"] },
+  // The compiler of another language, downloaded to measure it: it is not in the repository.
+  { ignores: ["tests/eval/downloads/**"] },
   eslint.configs.recommended,
   ...tseslint.configs.strictTypeChecked,
   sonarjs.configs.recommended,

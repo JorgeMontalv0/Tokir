@@ -97,6 +97,7 @@ tokir stats hello.tkr
 
 - [Language Specification v0.0.1](./docs/SPEC.md)
 - [LLM Coding Rules (System Prompt)](./docs/LLM_RULES.md)
+- [What it costs to have a model write it](./tests/eval/README.md): the code is shorter, but today writing it takes about three times the tokens of TypeScript
 
 ## Programmatic API
 
@@ -118,7 +119,7 @@ pnpm build
 node dist/cli.js run examples/order-processor.tkr
 ```
 
-`pnpm test` runs the tests, and `pnpm measure` repeats the token figures.
+`pnpm test` runs the tests, `pnpm measure` repeats the token figures of the code, and `pnpm eval` shows what the models did.
 
 ## License
 

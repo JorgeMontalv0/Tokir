@@ -1,0 +1,36 @@
+module Solution
+    intent = "Describes people, one per line."
+    exposes [Person, describePeople]
+    effects []
+
+record Person
+    name: String
+    age: Int
+    city: Option<String>
+    balance: Float
+
+fn describePeople(people: List<Person>) -> String
+    String.join(lines(people, 1), "\n")
+
+fn lines(people: List<Person>, position: Int) -> List<String>
+    match people
+        [] -> []
+        [one, ..rest] -> List.prepend("{position}. " + describe(one), lines(rest, position + 1))
+
+fn describe(one: Person) -> String
+    city = Option.withDefault(one.city, "unknown")
+    "{one.name} ({one.age}) - {city}" + owes(one.balance)
+
+fn owes(balance: Float) -> String
+    match balance > 0.0
+        true -> " owes $" + money(Float.round(balance * 100.0))
+        false -> ""
+
+fn money(cents: Int) -> String
+    rest = Int.mod(cents, 100)
+    "{Int.div(cents, 100)}." + pad(rest)
+
+fn pad(n: Int) -> String
+    match n < 10
+        true -> "0{n}"
+        false -> "{n}"

@@ -9,6 +9,9 @@
 import fs from "node:fs";
 import { getEncoding } from "js-tiktoken";
 import { computeStats, transpile } from "../src/index.js";
+import { AVER_TASKS, averRules, missingDownloads } from "./eval/aver.js";
+import { LONG_TASKS } from "./eval/long-tasks.js";
+import { TASKS, type Task } from "./eval/tasks.js";
 
 const read = (file: string): string => fs.readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
 const byHand = (name: string): string => read(`tests/samples/by-hand/${name}.ts`);
@@ -74,11 +77,27 @@ print("business rules (order-processor)", business);
 print("algorithms", algorithms);
 print("data and calls (order-processor)", data);
 print("all of the above", all);
+const solved = (tasks: Task[]): Count => {
+  const solutions = (extension: string) => tasks.map(({ id }) => read(`tests/eval/solutions/${id}.${extension}`));
+  return count(solutions("tkr"), solutions("ts"));
+};
+print("the short tasks of pnpm eval", solved(TASKS));
+for (const task of LONG_TASKS) print(`long: ${task.id}`, solved([task]));
+print("the long tasks of pnpm eval", solved(LONG_TASKS));
+print("the short tasks that Aver has", solved(AVER_TASKS));
 print("the two examples", count([order, user], [byHand("order-processor"), byHand("user-service")]));
 
 const prompt = tokens(read("docs/LLM_RULES.md"));
 const breakEven = all.ts.map((ts) => Math.round(prompt / saving(all.tokir, ts))).join(", ");
 console.log(`\nLLM_RULES.md: ${prompt} tokens, paid back after this much TypeScript: ${breakEven}`);
+
+const inAver = tokens(AVER_TASKS.map(({ id }) => read(`tests/eval/solutions/${id}.av`)).join("\n"));
+const itsRules = missingDownloads() ? "are not downloaded" : `cost ${tokens(averRules())}`;
+console.log(`Aver: ${inAver} tokens in the short tasks it has, and its rules ${itsRules}`);
+
+const withRules = tokens(AVER_TASKS.map(({ id }) => read(`tests/eval/solutions/${id}.rules.ts`)).join("\n"));
+const styleRules = tokens(read("tests/eval/typescript-rules.md"));
+console.log(`TypeScript with style rules: ${withRules} tokens in those same tasks, and its rules cost ${styleRules}`);
 
 /** What a symbol adds in front of a name, which is how it is written */
 const symbolCost = (symbol: string): number => tokens(`${symbol}user`) - tokens("user");

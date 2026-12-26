@@ -45,6 +45,7 @@
     "test:watch": "vitest",
     "fuzz": "tsx --no-warnings tests/fuzz.ts",
     "measure": "tsx tests/measure.ts",
+    "eval": "tsx --no-warnings tests/eval/run.ts",
     "typecheck": "tsc --noEmit",
     "lint": "eslint . --max-warnings 0",
     "audit:prod": "pnpm audit --prod"

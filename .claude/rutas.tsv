@@ -12,6 +12,14 @@ src/lexer.ts	docs/SPEC.md §1 y §6; AGENTS.md, «Trampas»	sangría, strings y 
 tests/fuzz.ts	AGENTS.md, «Cómo trabajar»	su referencia no usa el compilador: si cambia el lenguaje, cambia también el intérprete, y se prueba rompiendo el compilador a propósito
 tests/measure.ts	AGENTS.md, «La medida»	de aquí sale cada cifra que se publica: si cambia lo que mide, cambian las cifras
 tests/samples/*	AGENTS.md, «La medida»	son las muestras de donde salen los ahorros por tipo de código: si cambian, se vuelve a medir, y la versión de by-hand hace lo mismo que la de Tokir
+tests/eval/README.md	AGENTS.md, «Con un modelo de verdad»; tests/eval-results.test.ts	va en inglés; sus tablas salen de results/ y una prueba las compara: no se escriben a mano
+tests/eval/results/*	tests/eval/README.md	es lo publicado y no se edita a mano: una medición nueva va con mine, y las calificaciones las escribe pnpm eval regrade
+tests/eval/sandbox.ts	tests/eval/README.md	el programa pierde aquí la red; una vía nueva lleva su caso en eval.test.ts
+tests/eval/*tasks.ts	AGENTS.md, «Con un modelo de verdad»	la tarea dice todo lo que se revisa, no enseña código ni nombra un lenguaje, y lleva su solución en Tokir y en TypeScript; si cambia su enunciado, lo ya medido queda fuera y hay que volver a pedirlo
+tests/eval/typescript-rules.md	AGENTS.md, «Con un modelo de verdad»	mide lo mismo que LLM_RULES.md, con 2 % de margen; una regla nueva se revisa en style.ts y lleva su caso en eval-rules.test.ts; si cambia, lo ya medido con reglas queda fuera
+tests/eval/style.ts	AGENTS.md, «Con un modelo de verdad»	solo rechaza lo que typescript-rules.md dice: lo que la página no pide no cuenta como falla del modelo
+tests/eval/aver*.ts	AGENTS.md, «Con un modelo de verdad»	los casos se traducen de tasks.ts, no se escriben aparte; si cambian los tipos o lo que se le pide, lo ya medido de Aver queda fuera
+tests/eval/*	AGENTS.md, «Con un modelo de verdad»	el modelo recibe lo mismo en cada lenguaje salvo sus reglas, y en Aver los tipos; y una falla de fuera no cuenta como error suyo
 src/keywords.ts	docs/SPEC.md §1 y §6	qué palabras no pueden ser un nombre, cuáles sí se leen como valor y qué se escribe en su lugar
 src/parser.ts	docs/SPEC.md §3, §5 y §6	una forma que se puede leer de dos maneras se rechaza y dice cómo escribirla; si cambia lo que se acepta, cambian SPEC.md y LLM_RULES.md
 src/analyzer.ts	docs/SPEC.md §1, §3.4, §4 y §5.2	cuándo una variable se declara antes del bloque, cuándo es local y cuándo la guarda necesita un try
@@ -22,7 +30,7 @@ src/cli.ts	README.md, «CLI Usage»; package.json; AGENTS.md, «Trampas»	los co
 src/index.ts	README.md, «Programmatic API»	lo que se exporta aquí es la API pública del paquete
 src/stats.ts	AGENTS.md, «La medida»	de aquí salen los números que se publican; no cuentes los comentarios ni confundas un // dentro de un string
 docs/SPEC.md	docs/LLM_RULES.md; README.md	dicen lo mismo con distinto detalle: si cambia el lenguaje, cambian los tres
-docs/LLM_RULES.md	docs/SPEC.md; AGENTS.md, «La medida»	viaja en cada petición: cuenta sus tokens antes y después, y que cada ejemplo compile
+docs/LLM_RULES.md	docs/SPEC.md; AGENTS.md, «La medida»	viaja en cada petición: cuenta sus tokens antes y después, y si cambian más de 2 %, ajusta tests/eval/typescript-rules.md; y que cada ejemplo compile; pnpm eval mide si alcanza para escribir bien
 README.md	docs/SPEC.md	el TypeScript del ejemplo es la salida real de tokir build: vuelve a generarlo si cambia el generador
 examples/*.tkr	tests/cli.test.ts; AGENTS.md, «La medida»	una prueba compara la salida exacta de order-processor, y de los dos ejemplos sale el ahorro que se publica: si cambian, cambia también su versión de tests/samples/by-hand
 package.json	src/cli.ts; .claude/README.md	la versión se repite en VERSION, y prepare activa el pre-push

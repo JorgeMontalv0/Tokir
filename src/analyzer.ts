@@ -1,4 +1,5 @@
 import type {
+  CallExprNode,
   ExprNode,
   ExprStmtNode,
   ForOfStmtNode,
@@ -7,6 +8,9 @@ import type {
   HoistedDecl,
   IfStmtNode,
   ForRangeStmtNode,
+  ListItemNode,
+  NewExprNode,
+  ObjectPropertyNode,
   ProgramNode,
   StatementNode,
   StructDeclNode,
@@ -489,12 +493,9 @@ class Analyzer {
         break;
       case "CallExpr":
       case "NewExpr":
-        // JavaScript would read `typeof(a, b)` as the type of `b`
-        if (expr.callee.kind === "Identifier" && isUnaryKeyword(expr.callee.name) && expr.args.length !== 1) {
-          this.fail(`'${expr.callee.name}' takes one value`, expr.loc);
-        }
+        this.checkKeywordCall(expr);
         visit(expr.callee);
-        expr.args.forEach(visit);
+        for (const arg of expr.args) visit(valueOf(arg));
         break;
       case "MemberExpr":
         visit(expr.object);
@@ -504,11 +505,13 @@ class Analyzer {
         visit(expr.index);
         break;
       case "ArrayLiteral":
-        expr.elements.forEach(visit);
+        for (const element of expr.elements) visit(valueOf(element));
         break;
       case "ObjectLiteral":
-        this.checkFields(expr.properties.map((prop) => ({ name: prop.key, loc: prop.loc })));
-        for (const prop of expr.properties) visit(prop.value);
+        this.checkFields(
+          expr.properties.flatMap((prop) => (prop.kind === "Spread" ? [] : [{ name: prop.key, loc: prop.loc }])),
+        );
+        for (const prop of expr.properties) visit(valueOf(prop));
         break;
       case "TemplateString":
         for (const part of expr.parts) {
@@ -517,6 +520,17 @@ class Analyzer {
         break;
       default:
         break;
+    }
+  }
+
+  /** `typeof(x)` and the like are not functions, so they cannot take what a function takes */
+  private checkKeywordCall({ callee, args, loc }: CallExprNode | NewExprNode): void {
+    if (callee.kind !== "Identifier") return;
+    // JavaScript would read `typeof(a, b)` as the type of `b`
+    const takesOne = isUnaryKeyword(callee.name) && args.length !== 1;
+    const isKeyword = isUnaryKeyword(callee.name) || callee.name === "import";
+    if (takesOne || (isKeyword && args.some((arg) => arg.kind === "Spread"))) {
+      this.fail(`'${callee.name}' takes one value`, loc);
     }
   }
 
@@ -575,6 +589,12 @@ function finalizeBindings(unit: Unit): void {
       stmt.bindingKind = !isDecl ? "reassign" : binding.mutable ? "let" : "const";
     });
   }
+}
+
+/** The expression inside an item of a list, a call, or an object */
+function valueOf(item: ListItemNode | ObjectPropertyNode): ExprNode {
+  if (item.kind === "Spread") return item.argument;
+  return item.kind === "ObjectProperty" ? item.value : item;
 }
 
 /** False only for expressions that clearly just read or combine plain values */
@@ -661,16 +681,16 @@ function exprContainsAwait(expr: ExprNode): boolean {
     case "CallExpr":
     case "NewExpr":
       return (
-        exprContainsAwait(expr.callee) || expr.args.some(exprContainsAwait)
+        exprContainsAwait(expr.callee) || expr.args.some((arg) => exprContainsAwait(valueOf(arg)))
       );
     case "MemberExpr":
       return exprContainsAwait(expr.object);
     case "IndexExpr":
       return exprContainsAwait(expr.object) || exprContainsAwait(expr.index);
     case "ArrayLiteral":
-      return expr.elements.some(exprContainsAwait);
+      return expr.elements.some((element) => exprContainsAwait(valueOf(element)));
     case "ObjectLiteral":
-      return expr.properties.some((p) => exprContainsAwait(p.value));
+      return expr.properties.some((prop) => exprContainsAwait(valueOf(prop)));
     case "TemplateString":
       return expr.parts.some(
         (p) => p.kind === "expr" && p.expr !== undefined && exprContainsAwait(p.expr),
