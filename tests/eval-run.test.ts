@@ -54,22 +54,35 @@ describe("what is saved between runs", () => {
     expect(changed.missing).toHaveLength(4);
   });
 
-  it("asks again only in Tokir when its rules change", async () => {
-    const { lines } = await measure([]);
+  /** The programs of `lines` when what Tokir is asked with is something else */
+  async function loadWith(change: (prompt: string) => string, lines: string[]) {
     vi.resetModules();
     vi.doMock("./eval/solve.js", async (original) => {
       const real = await original<typeof import("./eval/solve.js")>();
       const systemPrompt: typeof real.systemPrompt = (language) =>
-        real.systemPrompt(language) + (language === "tokir" ? "\n9. New rule." : "");
+        language === "tokir" ? change(real.systemPrompt(language)) : real.systemPrompt(language);
       return { ...real, systemPrompt };
     });
-    const withNewRule = await import("./eval/programs.js");
+    const programs = await import("./eval/programs.js");
     vi.doUnmock("./eval/solve.js");
+    return programs.load(lines, PLAN);
+  }
 
-    const { saved, missing, outdated } = withNewRule.load(lines, PLAN);
+  it("asks again only in Tokir when its rules change", async () => {
+    const { lines } = await measure([]);
+    const { saved, missing, outdated } = await loadWith((prompt) => `${prompt}\n9. New rule.`, lines);
     expect(saved.map(({ language }) => language)).toEqual(["typescript", "typescript"]);
     expect(missing.map(({ language }) => language)).toEqual(["tokir", "tokir"]);
     expect(outdated).toBe(2);
+  });
+
+  it("does not ask again because of a new version of Tokir", async () => {
+    const { lines } = await measure([]);
+    const nextVersion = (prompt: string): string => {
+      expect(prompt).toMatch(/^# Tokir .*\(v\d+\.\d+\.\d+\)\n/);
+      return prompt.replace(/\(v[\d.]+\)/, "(v9.10.11)");
+    };
+    expect(await loadWith(nextVersion, lines)).toMatchObject({ missing: [], outdated: 0 });
   });
 
   it("leaves apart what the plan does not ask for", async () => {

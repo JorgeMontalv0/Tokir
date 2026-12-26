@@ -1,6 +1,6 @@
 {
   "name": "tokir",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "An ultra-compact, AI-first programming language (.tkr) that transpiles to TypeScript.",
   "type": "module",
   "license": "MIT",

@@ -1,4 +1,4 @@
-# Tokir (`.tkr`) — Language Specification v0.0.1
+# Tokir (`.tkr`) — Language Specification v0.0.2
 
 Tokir is an ultra-compact, AI-first programming language that transpiles 1:1 to strict, readable TypeScript.
 

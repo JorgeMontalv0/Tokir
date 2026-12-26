@@ -1,4 +1,4 @@
-# Tokir (`.tkr`) — LLM Coding Rules (v0.0.1)
+# Tokir (`.tkr`) — LLM Coding Rules (v0.0.2)
 
 You are writing **Tokir** (`.tkr`), an ultra-compact, AI-first programming language that transpiles to TypeScript.
 

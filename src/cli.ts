@@ -8,7 +8,7 @@ import { TokirError } from "./errors.js";
 import { compile } from "./index.js";
 import { computeStats, formatStatsTable } from "./stats.js";
 
-const VERSION = "0.0.1";
+const VERSION = "0.0.2";
 
 const HELP_TEXT = `tokir v${VERSION} — Ultra-compact, AI-first programming language (.tkr -> TypeScript)
 

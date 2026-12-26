@@ -41,8 +41,11 @@ const total = <T>(items: T[], value: (item: T) => number): number =>
 export const costOf = (programs: Program[]): number =>
   total(programs, (one) => total(one.attempts, (attempt) => attempt.costUsd));
 
+/** A new version of Tokir is not a new rule. It counts as the first one, which is what was asked with */
+const withoutVersion = (prompt: string): string => prompt.replace(/\(v\d+\.\d+\.\d+\)/, "(v0.0.1)");
+
 export const fingerprint = (task: Task, language: Language): string =>
-  createHash("sha256").update(`${systemPrompt(language)}\n\n${request(task, language)}`).digest("hex").slice(0, 12);
+  createHash("sha256").update(`${withoutVersion(systemPrompt(language))}\n\n${request(task, language)}`).digest("hex").slice(0, 12);
 
 /** Every attempt that was asked for, also the ones that would not be asked for with the grades of now */
 const allAttempts = (program?: Program): Attempt[] => program?.original ?? program?.attempts ?? [];

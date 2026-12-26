@@ -163,7 +163,9 @@ subscriptions, and a spreadsheet.
   the tests that the language requires, to compare only the code.
 - Tokir is ours. The tasks, the solutions, the style guide, and the grader were written with Claude Code, and the
   models that were measured are Claude too.
-- Only what the model writes is compared. What it reads is charged apart, and Tokir's rules go in every request.
+- Only the tokens the model writes are compared, and not the money. By the cost that Claude Code reported, which
+  also counts what the model reads, Tokir cost 1.66 times as much as TypeScript, Aver 2.98 times, and TypeScript
+  with rules 1.01 times.
 - These are Claude's tokens. `pnpm measure` and `tokir stats` count with `o200k_base`, so their numbers do not
   compare with these.
 
@@ -186,7 +188,7 @@ regrade` writes them again.
 | Field | What it has |
 |---|---|
 | `task`, `language`, `model`, `repetition` | Which program it is |
-| `asked` | A fingerprint of the rules and the task. If they change, the answer is left out |
+| `asked` | A fingerprint of the rules and the task. If they change, the answer is left out; the version number in the rules does not count |
 | `attempts` | Each answer, its tokens, its cost at API prices, and how far it got |
 | `attempts[].stage` | `crash`, `compile`, `types`, `behavior`, or `passed` |
 | `attempts[].outputTokens` | All that the model wrote; `thinkingTokens` is the part it thought |

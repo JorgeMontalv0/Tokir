@@ -63,7 +63,7 @@ diciembre de 2026; `pnpm measure` repite todas estas cifras.
 
 **Hoy Tokir no ahorra tokens cuando lo escribe un modelo.** El código sale 21 % más corto, pero contando lo que
 piensa gasta 2.97 veces lo de TypeScript en tareas cortas y 2.67 en largas, donde además resuelve 7 de 9 contra
-9 de 9. Aver, otro [lenguaje hecho para modelos](https://averlang.dev), gasta 3.78 veces. De lo que Tokir cuesta
+9 de 9. Aver, otro [lenguaje hecho para modelos](https://averlang.dev), gasta 3.78 veces. En dinero, Tokir costó 1.66. De lo que Tokir cuesta
 de más, 37 % es de tener reglas que obedecer. Las cifras, el método y sus límites están en
 [`tests/eval/README.md`](tests/eval/README.md); aquí va lo que se puede romper de buena fe.
 
@@ -73,7 +73,7 @@ de más, 37 % es de tener reglas que obedecer. Las cifras, el método y sus lím
 - **Después de tocar el compilador o las comprobaciones de una tarea, `pnpm eval regrade`**, para que el archivo
   diga lo mismo que el reporte. Con `low` y `long` también.
 - **Cambiar `LLM_RULES.md` o un enunciado deja fuera lo medido**, porque cada respuesta lleva la huella de lo que
-  se pidió. Hay que volver a pedirlo, y eso gasta.
+  se pidió. Hay que volver a pedirlo, y eso gasta. El número de versión de su título no cuenta.
 - **`typescript-rules.md` mide lo mismo que `LLM_RULES.md`**, con 2 % de margen; una prueba lo cuida. Obliga a
   escribir distinto a propósito: si describiera lo que el modelo ya escribe, lo podría ignorar.
 - **El modelo recibe solo las reglas y la tarea**, sin herramientas ni `CLAUDE.md`, más una nota que Claude Code

@@ -1,4 +1,4 @@
-/** The published results, and that `tests/eval/README.md` says what they say. Nothing is graded again here */
+/** The published results, and that both READMEs say what they say. Nothing is graded again here */
 import fs from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { Language } from "./eval/grade.js";
@@ -24,6 +24,7 @@ const total = <T>(items: T[], value: (item: T) => number): number => items.reduc
 const written = (programs: Program[]): number => total(programs, (one) => total(one.attempts, ({ outputTokens }) => outputTokens));
 const of = (language: Language, programs: Program[]): Program[] => programs.filter((one) => one.language === language);
 const ratio = (language: Language, programs: Program[]): number => written(of(language, programs)) / written(of("typescript", programs));
+const cost = (language: Language): string => (costOf(of(language, main)) / costOf(of("typescript", main))).toFixed(2);
 const row = (name: string, cells: string[]): string => `| ${[name, ...cells].join(" | ")} |`;
 
 /** The table of a measurement, as the README has to show it */
@@ -76,7 +77,19 @@ describe("the README of the measurement", () => {
     expect(README).toContain(`${Math.round((extra("typescript-rules") / extra("tokir")) * 100)} % of what Tokir costs`);
     expect(README).toContain(`still takes ${(ratio("tokir", main) / ratio("typescript-rules", main)).toFixed(2)} times`);
     expect(README).toContain(`$${costOf(main).toFixed(2)}`);
+    const text = README.replace(/\s+/g, " ");
+    expect(text).toContain(`Tokir cost ${cost("tokir")} times as much as TypeScript, Aver ${cost("aver")} times`);
+    expect(text).toContain(`TypeScript with rules ${cost("typescript-rules")} times`);
   });
+});
+
+it("says in the front page what was measured", () => {
+  const front = fs.readFileSync("README.md", "utf8");
+  const code = (language: Language): number =>
+    total(of(language, main), ({ attempts: [first] }) => first!.outputTokens - first!.thinkingTokens);
+  expect(front).toContain(row("Tokens of code", [`${Math.round((1 - code("tokir") / code("typescript")) * 100)} % fewer`]));
+  expect(front).toContain(row("All the tokens the model writes, thinking included", [`${ratio("tokir", main).toFixed(2)} times as many`]));
+  expect(front).toContain(row("Cost that Claude Code reported", [`${cost("tokir")} times as much`]));
 });
 
 it("publishes nothing of the machine it ran on", () => {

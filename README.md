@@ -1,15 +1,24 @@
 # Tokir (`.tkr`)
 
-> **An ultra-compact, AI-first programming language that transpiles to TypeScript.**  
-> *Designed for the era where humans architect systems and LLMs write the syntax.*
+> **An ultra-compact, AI-first programming language that transpiles to TypeScript.**
 
-Traditional programming languages were designed decades ago around human typing habits and verbose keyword ceremony. **Tokir** explores a different question: *what happens when we design a language specifically around LLM tokenizers—eliminating boilerplate tokens while preserving strict static types and 1:1 TypeScript interoperability?*
+Tokir started from a question: *if the code takes fewer tokens, is it cheaper for a model to write?* We measured it, and today the answer is no:
+
+| Against TypeScript | Tokir |
+|---|---|
+| Tokens of code | 21 % fewer |
+| All the tokens the model writes, thinking included | 2.97 times as many |
+| Cost that Claude Code reported | 1.66 times as much |
+
+These are six short tasks, written three times each by Claude Haiku 5.5, Sonnet 5.6, and Opus 5.6 on December 25, 2026. The models know TypeScript well, and Tokir only from a page of rules, so they think much more before writing it. That is our explanation, not something we proved. [The method, every answer, and what this does not say](./tests/eval/README.md) are in this repository, and anyone can repeat it.
+
+**Take Tokir as an experiment.** The compiler works, and when something is ambiguous it stops and says how to write it instead of guessing. If you are making a language for models, we hope the measurement is useful to you too.
 
 ---
 
-## Why Tokir?
+## What it looks like
 
-- **Token-dense syntax:** Single-character sigils (`@`, `#`, `?`, `*`, `~`, `!`, `^`, `<`, `>`) replace keywords and the ceremony around them. A keyword such as `function` or `return` already costs a single token, so the savings come from the rest: `throw new Error(...)`, `Promise<...>`, parentheses, braces, and the `try/catch` of a guard.
+- **Short syntax:** Single-character sigils (`@`, `#`, `?`, `*`, `~`, `!`, `^`, `<`, `>`) replace keywords and the ceremony around them. A keyword such as `function` or `return` already costs a single token, so what makes the code shorter is the rest: `throw new Error(...)`, `Promise<...>`, parentheses, braces, and the `try/catch` of a guard.
 - **Zero ceremony:** Strict 2-space indentation replaces `{ }`, spaces replace `,`, and `;` disappears.
 - **Automatic `async` & `const`/`let`:** Use `~` anywhere inside a function and Tokir automatically emits `async function` + `Promise<T>`. Assign a variable once and Tokir emits `const`; reassign it and Tokir upgrades it to `let`.
 - **1-letter strict types:** `s` (`string`), `n` (`number`), `b` (`boolean`), `v` (`void`), `a` (`any`), `T?` (nullable/optional), `[T]` (arrays), `{K:V}` (`Record`).
@@ -85,7 +94,8 @@ tokir build hello.tkr
 # Validate syntax & 2-space indentation
 tokir check hello.tkr
 
-# Measure real BPE token savings (o200k_base & cl100k_base)
+# Compare its tokens with those of the TypeScript it generates,
+# which is longer than what a person would write
 tokir stats hello.tkr
 ```
 
@@ -95,9 +105,9 @@ tokir stats hello.tkr
 
 ## Documentation
 
-- [Language Specification v0.0.1](./docs/SPEC.md)
+- [Language Specification v0.0.2](./docs/SPEC.md)
 - [LLM Coding Rules (System Prompt)](./docs/LLM_RULES.md)
-- [What it costs to have a model write it](./tests/eval/README.md): the code is shorter, but today writing it takes about three times the tokens of TypeScript
+- [What it costs to have a model write it](./tests/eval/README.md)
 
 ## Programmatic API
 

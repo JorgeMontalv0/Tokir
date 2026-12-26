@@ -31,7 +31,7 @@ src/index.ts	README.md, «Programmatic API»	lo que se exporta aquí es la API p
 src/stats.ts	AGENTS.md, «La medida»	de aquí salen los números que se publican; no cuentes los comentarios ni confundas un // dentro de un string
 docs/SPEC.md	docs/LLM_RULES.md; README.md	dicen lo mismo con distinto detalle: si cambia el lenguaje, cambian los tres
 docs/LLM_RULES.md	docs/SPEC.md; AGENTS.md, «La medida»	viaja en cada petición: cuenta sus tokens antes y después, y si cambian más de 2 %, ajusta tests/eval/typescript-rules.md; y que cada ejemplo compile; pnpm eval mide si alcanza para escribir bien
-README.md	docs/SPEC.md	el TypeScript del ejemplo es la salida real de tokir build: vuelve a generarlo si cambia el generador
+README.md	docs/SPEC.md; tests/eval-results.test.ts	el TypeScript del ejemplo es la salida real de tokir build: vuelve a generarlo si cambia el generador. La portada dice lo que se midió, y una prueba compara sus cifras
 examples/*.tkr	tests/cli.test.ts; AGENTS.md, «La medida»	una prueba compara la salida exacta de order-processor, y de los dos ejemplos sale el ahorro que se publica: si cambian, cambia también su versión de tests/samples/by-hand
 package.json	src/cli.ts; .claude/README.md	la versión se repite en VERSION, y prepare activa el pre-push
 .claude/*	.claude/README.md	qué es cada pieza y cómo se prueba; el repositorio es público
