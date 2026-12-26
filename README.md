@@ -2,6 +2,8 @@
 
 # Tokir (`.tkr`)
 
+[![npm version](https://img.shields.io/npm/v/tokir)](https://www.npmjs.com/package/tokir)
+
 > **An ultra-compact, AI-first programming language that transpiles to TypeScript.**
 
 Tokir started from a question: *if the code takes fewer tokens, is it cheaper for a model to write?* We measured it, and today the answer is no:
