@@ -13,12 +13,12 @@
     "ai",
     "tokens"
   ],
-  "homepage": "https://github.com/JorgeMontalv0/Tokir#readme",
+  "homepage": "https://github.com/tokir-lang/tokir#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/JorgeMontalv0/Tokir.git"
+    "url": "git+https://github.com/tokir-lang/tokir.git"
   },
-  "bugs": "https://github.com/JorgeMontalv0/Tokir/issues",
+  "bugs": "https://github.com/tokir-lang/tokir/issues",
   "bin": {
     "tokir": "dist/cli.js"
   },

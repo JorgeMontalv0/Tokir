@@ -111,8 +111,8 @@ const tsCode = transpile(`
 ## Development
 
 ```bash
-git clone https://github.com/JorgeMontalv0/Tokir.git
-cd Tokir
+git clone https://github.com/tokir-lang/tokir.git
+cd tokir
 pnpm install
 pnpm build
 node dist/cli.js run examples/order-processor.tkr
